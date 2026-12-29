@@ -47,6 +47,13 @@ START_PATTERN = re.compile(
     r"/Lotus/Levels/Proc/Zariman/ZarimanDirectionalSurvival\s+generating layout",
     re.IGNORECASE,
 )
+CASCADE_LEVEL = "/Lotus/Levels/Proc/Zariman/ZarimanDirectionalSurvival"
+# Current logs use OpenLevel when launching from the Orbiter, and SetLevel
+# with a generated .lp instance when streaming a mission from the Chrysalith.
+LEVEL_EVENT_PATTERN = re.compile(
+    r"(?P<event>FrameworkCmd::OpenLevel|RegionMgrImpl::SetLevel)"
+    r"\s+(?:-\s+)?(?P<level>/Lotus/Levels/[^\s,)]+)", re.IGNORECASE
+)
 OTHER_LAYOUT_PATTERN = re.compile(r"/Lotus/Levels/Proc/\S+\s+generating layout", re.IGNORECASE)
 LOAD_COMPLETE_MARKERS = ("ReplicaInit complete", "Level loader: LS_POST_CREATE -> LS_COMPLETE")
 MISSION_RUNNING_MARKERS = (
@@ -73,27 +80,74 @@ class CascadeState:
         self.phase = "waiting"
         self.found = {}
         self.log_restarted = False
+        self.level_instance = None
+        self.awaiting_instance = False
+        self.modern_loading = False
 
     def reset_log(self):
         self.phase = "waiting"
         self.found.clear()
         self.log_restarted = True
+        self.level_instance = None
+        self.awaiting_instance = False
+        self.modern_loading = False
+
+    def begin_map(self, level_instance=None, awaiting_instance=False, modern=False):
+        self.attempts += 1
+        self.phase = "loading"
+        self.found.clear()
+        self.log_restarted = False
+        self.level_instance = level_instance
+        self.awaiting_instance = awaiting_instance
+        self.modern_loading = modern
+
+    def leave_map(self):
+        changed = self.phase != "waiting" or bool(self.found)
+        self.phase = "waiting"
+        self.found.clear()
+        self.level_instance = None
+        self.awaiting_instance = False
+        self.modern_loading = False
+        return changed
 
     def feed_line(self, line):
         """Consume a line and return whether the public state changed."""
+        event = LEVEL_EVENT_PATTERN.search(line)
+        if event:
+            level = event.group("level")
+            is_cascade = (level.lower() == CASCADE_LEVEL.lower()
+                          or level.lower().startswith(CASCADE_LEVEL.lower() + "/"))
+            if not is_cascade:
+                # SetLevel also loads the landing-craft cinematic, portrait
+                # scenes and other sublevels while the main mission loads.
+                # Only a different procedural mission/hub ends this scan.
+                if level.lower().startswith("/lotus/levels/proc/"):
+                    return self.leave_map()
+                return False
+            if event.group("event").lower() == "frameworkcmd::openlevel":
+                self.begin_map(awaiting_instance=True, modern=True)
+                return True
+            if self.awaiting_instance and self.phase in ("loading", "ready"):
+                # SetLevel identifies the map whose OpenLevel was just logged.
+                # Do not count it twice or discard rooms already encountered.
+                self.level_instance = level
+                self.awaiting_instance = False
+                return False
+            if level == self.level_instance:
+                return False
+            self.begin_map(level_instance=level, modern=True)
+            return True
+
         if START_PATTERN.search(line):
-            self.attempts += 1
-            self.phase = "loading"
-            self.found.clear()
-            self.log_restarted = False
+            # Retain old-log support without double-counting a current-style
+            # OpenLevel/SetLevel plus a legacy layout announcement.
+            if self.modern_loading and self.phase in ("loading", "ready"):
+                return False
+            self.begin_map()
             return True
 
         if OTHER_LAYOUT_PATTERN.search(line):
-            if self.phase != "waiting" or self.found:
-                self.phase = "waiting"
-                self.found.clear()
-                return True
-            return False
+            return self.leave_map()
 
         # Ignore assets from other missions, and freeze this map's result once
         # its objective starts. Keep results visible until the next map loads.

@@ -225,14 +225,23 @@ class WebHandler(BaseHTTPRequestHandler):
         pass
 
 
-def main():
+def make_argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log", type=Path, help="Explicit path to Warframe's EE.log")
-    parser.add_argument("--from-start", action="store_true",
-                        help="Replay an existing log before following new entries")
+    history = parser.add_mutually_exclusive_group()
+    history.add_argument("--from-start", dest="from_start", action="store_true",
+                         help="Recover the current map from the existing log (default)")
+    history.add_argument("--new-missions-only", dest="from_start", action="store_false",
+                         help="Ignore existing log entries; wait for the next mission")
+    parser.set_defaults(from_start=True)
     parser.add_argument("--host", default="0.0.0.0",
                         help="HTTP bind address (default: all network interfaces)")
     parser.add_argument("--port", type=int, default=9000)
+    return parser
+
+
+def main():
+    parser = make_argument_parser()
     args = parser.parse_args()
     path = args.log or find_ee_log()
     if not path:

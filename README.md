@@ -24,7 +24,7 @@ library; no third-party packages are needed.
 
 1. Run Warframe once so it creates EE.log.
 2. Extract/download the complete repository and open a terminal in its folder.
-3. Start the scanner **before loading the next Cascade mission**:
+3. Start the scanner. It can recover a map already loaded in this game session:
 
    ```sh
    python web_scanner.py
@@ -44,12 +44,15 @@ macOS. An explicit path is also supported:
 python web_scanner.py --log "C:\\Users\\YourName\\AppData\\Local\\Warframe\\EE.log"
 ```
 
-By default, old log contents are skipped. To replay a saved log and then follow
-new entries, use `--from-start`:
+By default, existing log entries are replayed to recover the current map before
+following new entries. To replay a saved log, use:
 
 ```sh
 python web_scanner.py --log "saved-EE.log" --from-start
 ```
+
+Use `--new-missions-only` if you explicitly want to ignore existing entries and
+wait for the next mission. `--from-start` remains accepted for compatibility.
 
 The existing network interface remains available at
 `http://<your-computer-ip>:9000`. Use `--host 127.0.0.1` for local-only access,
@@ -89,10 +92,14 @@ identifiers in every current game build is not established.** This fork cannot
 recover room information that Warframe no longer writes to EE.log. It does not
 read game memory, inject code, alter game files or automate gameplay.
 
-The parser starts collecting at the Zariman Cascade layout-generation event.
-It keeps accepting room markers through loading, and freezes the result when
-the objective starts. Loading a new map clears the previous result. Log
-truncation/replacement also clears stale detections.
+The parser recognizes current `FrameworkCmd::OpenLevel` mission launches and
+`RegionMgrImpl::SetLevel` streamed maps, as well as the older layout-generation
+event. A mission launched from the Orbiter and streamed from the Chrysalith
+both start a scan; duplicate events do not count twice. Landing-craft cinematics
+and portrait sublevels do not reset it. It keeps accepting room markers through
+loading, and freezes the result when the objective starts. Loading another
+mission or hub clears the previous result; log truncation/replacement also
+clears stale detections.
 
 If the loaded map has no supported markers, the UI says so. With one or two
 rooms detected, the final total stays unknown. Missing rooms are never assumed
@@ -106,7 +113,8 @@ Scope: Zariman only; Fornax/Tau Cascade is not covered.
 python -m unittest -v
 ```
 
-The standard-library tests cover all 12 mappings in both supported log forms,
+The standard-library tests cover current Orbiter/Chrysalith loading events,
+cinematic sublevels, recovery of an already-loaded map, all 12 mappings,
 all **220** distinct three-room combinations, duplicates, partial/ambiguous
 scans, rerolls, mission transitions, split log writes, log replacement, and the
 browser page/JSON API. Fixtures are synthetic log events; they are not proof

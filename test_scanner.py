@@ -10,13 +10,15 @@ from pathlib import Path
 from http.server import HTTPServer
 
 from cascade_parser import CascadeState, TILES, detect_tiles
-from web_scanner import LogTail, WebHandler, WebScanner
+from web_scanner import LogTail, WebHandler, WebScanner, make_argument_parser
 
 
 START = "/Lotus/Levels/Proc/Zariman/ZarimanDirectionalSurvival generating layout with segments"
 LOADED = "Level loader: LS_POST_CREATE -> LS_COMPLETE"
 RUNNING = "Zariman Survival (Void Cascade): State Change: ENDLESS"
 ORBITER = "/Lotus/Levels/Proc/PlayerShip generating layout with segments"
+OPEN_CASCADE = "Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Zariman/ZarimanDirectionalSurvival"
+STREAM_CASCADE = "Sys [Info]: RegionMgrImpl::SetLevel /Lotus/Levels/Proc/Zariman/ZarimanDirectionalSurvival/map-a.lp"
 
 # Independent expected asset/count fixtures, from the room source mappings.
 ROOMS = (
@@ -134,6 +136,73 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.state.snapshot()["tiles_found"], [])
         self.assertIsNone(self.state.snapshot()["total_exolizers"])
 
+    def test_current_orbiter_load_is_detected_before_legacy_layout_message(self):
+        state = CascadeState()
+        state.feed_line(OPEN_CASCADE)
+        state.feed_line(STREAM_CASCADE)
+        # Current logs identify rooms in scope errors as well as backdrops.
+        for asset in ("CargoBay", "ParkC", "LivingQuarters"):
+            state.feed_line("Sys [Error]: /Lotus/Levels/Zariman/Int{}/Scope wanted a OctahedralMap".format(asset))
+        state.feed_line(LOADED)
+        self.assertEqual(state.snapshot()["attempts"], 1)
+        self.assertEqual(state.snapshot()["total_exolizers"], 10)
+
+    def test_current_chrysalith_stream_load_needs_no_openlevel_event(self):
+        state = CascadeState()
+        state.feed_line(STREAM_CASCADE)
+        for asset in ("LunaroCourt", "Hydroponics", "ShuttleBay"):
+            state.feed_line(room(asset))
+        self.assertEqual(state.snapshot()["attempts"], 1)
+        self.assertEqual(state.snapshot()["total_exolizers"], 11)
+
+    def test_loading_cinematic_and_portrait_do_not_end_mission_scan(self):
+        state = CascadeState()
+        state.feed_line(OPEN_CASCADE)
+        state.feed_line(STREAM_CASCADE)
+        for scene in ("Episodes/LisetInFlight.level", "Episodes/LisetInFlightAtmosphere.level", "Lore/QuinnPortrait.level"):
+            state.feed_line("Sys [Info]: RegionMgrImpl::SetLevel /Lotus/Levels/" + scene)
+        state.feed_line(room("CargoBay"))
+        self.assertEqual(state.snapshot()["tiles_found"], ["cargo"])
+
+    def test_duplicate_setlevel_does_not_clear_rooms(self):
+        state = CascadeState()
+        state.feed_line(STREAM_CASCADE)
+        state.feed_line(room("ParkC"))
+        state.feed_line(STREAM_CASCADE)
+        self.assertEqual(state.snapshot()["attempts"], 1)
+        self.assertEqual(state.snapshot()["tiles_found"], ["roost"])
+
+    def test_new_generated_instance_starts_fresh_attempt(self):
+        state = CascadeState()
+        state.feed_line(STREAM_CASCADE)
+        state.feed_line(room("ParkC"))
+        state.feed_line(STREAM_CASCADE.replace("map-a.lp", "map-b.lp"))
+        self.assertEqual(state.snapshot()["attempts"], 2)
+        self.assertEqual(state.snapshot()["tiles_found"], [])
+
+    def test_current_orbiter_return_excludes_hub_backdrops(self):
+        state = CascadeState()
+        state.feed_line(OPEN_CASCADE)
+        state.feed_line(room("CargoBay"))
+        state.feed_line("Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Zariman/ZarimanHub")
+        state.feed_line(room("Park"))
+        self.assertEqual(state.snapshot()["tiles_found"], [])
+        self.assertIsNone(state.snapshot()["total_exolizers"])
+
+    def test_map_selection_is_not_a_mission_start(self):
+        state = CascadeState()
+        state.feed_line("Script [Info]: MapRedux.lua: levelOverride: /Lotus/Levels/Proc/Zariman/ZarimanDirectionalSurvival")
+        self.assertEqual(state.snapshot()["attempts"], 0)
+
+    def test_current_and_legacy_load_events_count_once(self):
+        state = CascadeState()
+        state.feed_line(OPEN_CASCADE)
+        state.feed_line(STREAM_CASCADE)
+        state.feed_line(room("ParkC"))
+        state.feed_line(START)
+        self.assertEqual(state.snapshot()["attempts"], 1)
+        self.assertEqual(state.snapshot()["tiles_found"], ["roost"])
+
 
 class LogTests(unittest.TestCase):
     def setUp(self):
@@ -198,6 +267,18 @@ class LogTests(unittest.TestCase):
         scanner.poll_once()
         self.assertEqual(scanner.snapshot()["attempts"], 2)
         self.assertEqual(scanner.snapshot()["total_exolizers"], 12)
+
+    def test_default_cli_recovers_mission_loaded_before_scanner_started(self):
+        self.path.write_text("\n".join([OPEN_CASCADE, STREAM_CASCADE,
+                            room("CargoBay"), room("ParkC"), room("LivingQuarters"), LOADED, ""]), encoding="utf-8")
+        args = make_argument_parser().parse_args(["--log", str(self.path)])
+        scanner = WebScanner(args.log, args.from_start)
+        scanner.poll_once()
+        self.assertEqual(scanner.snapshot()["total_exolizers"], 10)
+
+    def test_cli_can_explicitly_wait_for_new_missions(self):
+        args = make_argument_parser().parse_args(["--new-missions-only"])
+        self.assertFalse(args.from_start)
 
 
 class ServerTests(unittest.TestCase):
