@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cascade Tile Scanner</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: "Segoe UI", sans-serif; background: linear-gradient(135deg,#1e3c72,#2a5298); color:#fff; margin:0; padding:24px; min-height:100vh; }
+    main { max-width:1000px; margin:auto; padding:28px; border-radius:16px; background:#ffffff18; }
+    h1 { margin:0 0 24px; text-align:center; }
+    .summary { text-align:center; padding:20px; border-radius:12px; background:#0002; }
+    #total { font-size:64px; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
+    #total-label { margin-top:8px; font-size:18px; }
+    #status { margin:16px 0 0; padding:14px; border-radius:8px; overflow-wrap:anywhere; }
+    #status[data-color="green"] { background:#1b5e20; }
+    #status[data-color="yellow"] { background:#765600; }
+    #status[data-color="red"] { background:#8b2020; }
+    #status[data-color="blue"] { background:#164e8a; }
+    .meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; margin:18px 0; }
+    #subtotal { margin-top:8px; color:#e4e9f2; }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:12px; }
+    .tile { border:1px solid #ffffff30; background:#0002; border-radius:10px; padding:16px; }
+    .tile.found { background:#226f3c; border-color:#8adca3; }
+    .tile h2 { font-size:18px; margin:0 0 6px; }
+    .tile p { margin:6px 0; }
+    .full-name { font-size:13px; color:#e0e7f2; min-height:1em; }
+    .tile-state { font-size:14px; font-weight:600; }
+    footer { margin-top:20px; color:#d5deed; font-size:13px; line-height:1.5; }
+    @media(max-width:500px) { body { padding:12px; } main { padding:16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Cascade Tile Scanner</h1>
+  <section class="summary" aria-label="Map summary" aria-live="polite" aria-atomic="true">
+    <div id="total">—</div>
+    <div id="total-label">Awaiting three rooms</div>
+    <div id="subtotal"></div>
+    <p id="status" data-color="gray">Connecting to scanner…</p>
+  </section>
+  <div class="meta">
+    <span id="mission-status">Awaiting mission</span>
+    <span id="room-count">Rooms: 0 / 3</span>
+    <span id="attempts">Attempts: 0</span>
+  </div>
+  <section id="tiles" class="tiles" aria-label="All 12 Exolizer rooms"></section>
+  <footer>Counts are Exolizer spawn points across the three rooms, not the number active at once. An exact total appears only when three distinct rooms have been detected. Refreshes every 0.5 seconds.</footer>
+</main>
+<script>
+  const cards = new Map();
+  function makeCard(tile) {
+    const card = document.createElement('article');
+    card.className = 'tile';
+    card.id = tile.id;
+    const heading = document.createElement('h2');
+    heading.textContent = tile.name;
+    const fullName = document.createElement('p');
+    fullName.className = 'full-name';
+    fullName.textContent = tile.full_name;
+    const count = document.createElement('p');
+    count.textContent = tile.exolizers + ' Exolizer spawn points';
+    const state = document.createElement('p');
+    state.className = 'tile-state';
+    card.append(heading, fullName, count, state);
+    document.getElementById('tiles').append(card);
+    const entry = { card, state };
+    cards.set(tile.id, entry);
+    return entry;
+  }
+  function updateDisplay(data) {
+    document.getElementById('status').textContent = data.status;
+    document.getElementById('status').dataset.color = data.status_color;
+    document.getElementById('mission-status').textContent = data.mission_status;
+    document.getElementById('attempts').textContent = 'Attempts: ' + data.attempts;
+    document.getElementById('room-count').textContent = 'Rooms: ' + data.detected_rooms + ' / ' + data.expected_rooms;
+    document.getElementById('total').textContent = data.total_exolizers === null ? '—' : data.total_exolizers;
+    document.getElementById('total-label').textContent = data.complete ? 'Total Exolizer spawn points' : 'Exact total not yet known';
+    document.getElementById('subtotal').textContent = !data.complete && data.detected_rooms > 0 && data.detected_rooms < 3
+      ? 'Known subtotal: ' + data.known_subtotal + ' (incomplete)' : '';
+    data.tiles.forEach(tile => {
+      const { card, state } = cards.get(tile.id) || makeCard(tile);
+      card.classList.toggle('found', tile.found);
+      state.textContent = tile.found ? 'Detected' : 'Not detected';
+    });
+  }
+  async function fetchData() {
+    try {
+      const response = await fetch('/api/status', {cache:'no-store'});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      updateDisplay(await response.json());
+    } catch (error) {
+      document.getElementById('total').textContent = '—';
+      document.getElementById('total-label').textContent = 'Scanner disconnected';
+      document.getElementById('subtotal').textContent = '';
+      document.getElementById('status').textContent = 'Connection lost. Keep the scanner running to receive updates.';
+      document.getElementById('status').dataset.color = 'red';
+    } finally {
+      setTimeout(fetchData, 500);
+    }
+  }
+  fetchData();
+</script>
+</body>
+</html>

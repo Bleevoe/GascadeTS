@@ -1,124 +1,122 @@
-# Cascade Tile Scanner
+# GascadeTS — complete Cascade room counts
 
-A cross-platform Warframe tile scanner for Zariman Survival (Void Cascade) missions with a beautiful web interface.
+A read-only EE.log scanner for **Zariman Void Cascade**. This fork of
+[Spacii-AN/GascadeTS](https://github.com/Spacii-AN/GascadeTS) recognizes all 12
+known Exolizer room identifiers and calculates the map's total spawn points.
 
-**Works on:** Windows, Linux, and macOS
+## What appears in the browser
 
-**Made by:** Spacii-AN
+- All 12 rooms, their spawn-point counts, and whether each was detected.
+- A large **exact total** once three distinct rooms are identified.
+- A clearly labelled known subtotal while fewer than three rooms are known.
+- An uncertainty message instead of a misleading sum if more than three room
+  types are observed.
+- Fresh detections and an incremented attempt counter for every reroll.
 
-## Quick Start
+For example: Hangar + Park + Serenity = **13**; Hangar + Roost + Cargo = **12**.
+Room order does not affect the total. These are spawn points across the map,
+not the number of Exolizers active simultaneously.
 
-1. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
+## Run
+
+Requires **Python 3.7 or newer**. The scanner uses only Python's standard
+library; no third-party packages are needed.
+
+1. Run Warframe once so it creates EE.log.
+2. Extract/download the complete repository and open a terminal in its folder.
+3. Start the scanner **before loading the next Cascade mission**:
+
+   ```sh
+   python web_scanner.py
    ```
 
-2. **Run the web scanner:**
-   ```bash
-   python3 web_scanner.py
-   ```
-   The scanner will automatically detect your Warframe `EE.log` file - no configuration needed!
+   On Windows you can also run `launch.bat`. On Linux/macOS, use `python3` if
+   that is your Python command.
 
-3. **Open your browser:**
-   - **On the same computer:** Go to `http://localhost:9000`
-   - **On other devices:** Go to `http://<your-computer-ip>:9000`
-   - The interface will auto-refresh every 0.5 seconds
+4. Open **http://localhost:9000** in a browser.
+5. Launch Zariman Void Cascade and watch the rooms and total appear.
+6. Press Ctrl+C in the terminal to stop.
 
-**To find your computer's IP address:**
-- **Linux/Mac:** Run `ip addr` or `ifconfig` in terminal
-- **Windows:** Run `ipconfig` in command prompt
-- Look for your local network IP (usually starts with 192.168.x.x or 10.x.x.x)
+The scanner automatically looks for EE.log on Windows, Linux/Steam Proton, and
+macOS. An explicit path is also supported:
 
-**Note:** If you can't access from other devices, you may need to allow port 9000 through your firewall:
-- **Linux (ufw):** `sudo ufw allow 9000`
-- **Linux (firewalld):** `sudo firewall-cmd --add-port=9000/tcp`
-- **Windows:** Allow Python through Windows Firewall
-- **Mac:** Check System Settings > Network > Firewall
-
-## Features
-
-- ✅ **Fast tile detection** - 10x faster monitoring during missions
-- ✅ **Web interface** - Beautiful, real-time tile display in your browser
-- ✅ **Terminal output** - Shows all results in terminal (Hyprland compatible)
-- ✅ **Auto-detection** - Automatically detects mission start/end and EE.log file location
-- ✅ **Attempt tracking** - Counts each mission attempt
-- ✅ **All tile types** - Hangar, Park, Serenity, Lunaro, Ramp
-- ✅ **Zero configuration** - Automatically finds your Warframe log file on Windows, Linux, and macOS
-
-## Usage
-
-1. Start the scanner before launching Warframe:
-   ```bash
-   python3 web_scanner.py
-   ```
-
-2. Open your browser to `http://localhost:9000` (or `http://<your-ip>:9000` from other devices)
-
-3. Start a Zariman Survival mission
-
-4. Watch the web interface for real-time tile detection
-
-5. Use Ctrl+C to stop the scanner
-
-## What You'll See
-
-**In Terminal:**
-```
-✅ Auto-detected EE.log at: C:\Users\YourUsername\AppData\Local\Warframe\EE.log
-🌐 Web Scanner started - Open http://localhost:9000 in your browser
-🔍 Starting to monitor log file...
-🔄 Starting real-time log monitoring...
-🎮 [Attempt 1] Zariman mission started!
-🚀 SWITCHING TO FAST MONITORING MODE!
-🎯 DETECTED: Hangar tile
-🎯 DETECTED: Park tile
+```sh
+python web_scanner.py --log "C:\\Users\\YourName\\AppData\\Local\\Warframe\\EE.log"
 ```
 
-**In Web Browser:**
-- Real-time tile status with visual indicators
-- Mission status and attempt counter
-- Color-coded status updates
-- Auto-refreshing every 0.5 seconds
+By default, old log contents are skipped. To replay a saved log and then follow
+new entries, use `--from-start`:
 
-## Platform Compatibility
+```sh
+python web_scanner.py --log "saved-EE.log" --from-start
+```
 
-✅ **Fully cross-platform!** The scanner works on:
-- **Windows** - Native support
-- **Linux** - Works with Steam Proton/Wine
-- **macOS** - Native support
+The existing network interface remains available at
+`http://<your-computer-ip>:9000`. Use `--host 127.0.0.1` for local-only access,
+or `--port 9001` to choose another port.
 
-**Requirements:**
-- Python 3.7 or higher
-- Internet connection (for initial setup)
-- Warframe installed and run at least once (to generate EE.log)
+## Rooms
 
-## Configuration
+| Browser label | Room | Log identifier | Exolizer spawn points |
+| --- | --- | --- | ---: |
+| Hangar | Docking Bay | IntShuttleBay | 5 |
+| Park | Albrecht Park | IntPark | 4 |
+| Serenity | Serenity Levels | IntParkB | 4 |
+| Roost | Angel Roost | IntParkC | 4 |
+| Schoolyard | Schoolyard | IntSchool | 4 |
+| Brig | Brig | IntCellBlockA | 3 |
+| Garden | Agri-Zone | IntHydroponics | 3 |
+| Cargo | Cargo Bay | IntCargoBay | 3 |
+| Habitat (Ramp) | Habitation Zone | IntLivingQuarters | 3 |
+| Hall | Hall of Legems | IntIndoctrinationHall | 3 |
+| Theatre | Amphitheatre | IntAmphitheatre | 3 |
+| Lunaro | Lunaro Court | IntLunaroCourt | 3 |
 
-### EE.log Auto-Detection
+The parser accepts both backdrop identifiers such as `[IntParkBackdrop]`
+and older room paths such as `/Lotus/Levels/Zariman/IntPark`. Repeated entries
+do not count twice, and Park, ParkB and ParkC are matched separately.
 
-The scanner **automatically detects** your Warframe log file location! No configuration needed in most cases.
+Sources for names, identifiers and counts:
 
-**Auto-detection checks these locations:**
+- [Original GascadeTS scanner](https://github.com/Spacii-AN/GascadeTS)
+- [InspectorGadget's complete room mapping](https://github.com/eSolcan/Warframe-InspectorGadget/blob/main/staticStrings.py)
+- [SabreWalrus's Void Cascade Mission Guide](https://docs.google.com/document/d/1JVx4BrHfKaGF39SS676Jla5h2qUIHV-q2wfIFCYGOlk/edit), room appendix
 
-- **Windows:** `%LOCALAPPDATA%\Warframe\EE.log` (typically `C:\Users\YourUsername\AppData\Local\Warframe\EE.log`)
-- **Linux (Steam Proton):** 
-  - `~/.steam/steam/steamapps/compatdata/230410/pfx/drive_c/users/steamuser/AppData/Local/Warframe/EE.log`
-  - `~/.local/share/Steam/steamapps/compatdata/230410/pfx/drive_c/users/steamuser/AppData/Local/Warframe/EE.log`
-  - Searches for `SteamLibrary` folders in common mount points (e.g., `/mnt`)
-- **macOS:** `~/Library/Application Support/Warframe/EE.log`
+## Compatibility and incomplete scans
 
-**If auto-detection fails:**
+**Recognition of all 12 identifiers is implemented; availability of those
+identifiers in every current game build is not established.** This fork cannot
+recover room information that Warframe no longer writes to EE.log. It does not
+read game memory, inject code, alter game files or automate gameplay.
 
-The scanner will search common directories for the `EE.log` file. If it still can't find it:
-1. Make sure Warframe has been run at least once (to generate `EE.log`)
-2. Check the terminal output - it will show the path it's trying to use
-3. If needed, you can manually set the path in `web_scanner.py` by modifying the `find_ee_log()` function
+The parser starts collecting at the Zariman Cascade layout-generation event.
+It keeps accepting room markers through loading, and freezes the result when
+the objective starts. Loading a new map clears the previous result. Log
+truncation/replacement also clears stale detections.
+
+If the loaded map has no supported markers, the UI says so. With one or two
+rooms detected, the final total stays unknown. Missing rooms are never assumed
+to have three spawn points. The detection list is **not** a room-order map.
+
+Scope: Zariman only; Fornax/Tau Cascade is not covered.
+
+## Validation
+
+```sh
+python -m unittest -v
+```
+
+The standard-library tests cover all 12 mappings in both supported log forms,
+all **220** distinct three-room combinations, duplicates, partial/ambiguous
+scans, rerolls, mission transitions, split log writes, log replacement, and the
+browser page/JSON API. Fixtures are synthetic log events; they are not proof
+of compatibility with a particular live Warframe patch.
 
 ## Files
 
-- `web_scanner.py` - Main web-based scanner
-- `requirements.txt` - Python dependencies
-- `README.md` - This file
+- `cascade_parser.py`: room catalogue and mission-scoped counting.
+- `web_scanner.py`: read-only log following, path detection and HTTP server.
+- `index.html`: browser display.
+- `test_scanner.py`: automated regression checks.
+- `launch.bat`: Windows launcher.
 
-That's it! Clean and simple. 🎉
-# GascadeTS
