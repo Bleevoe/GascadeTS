@@ -1,0 +1,5 @@
+/Lotus/Levels/Proc/Zariman/ZarimanDirectionalSurvival generating layout with segments
+[IntShuttleBayBackdrop]
+[IntSchoolBackdrop]
+[IntParkCBackdrop]
+Level loader: LS_POST_CREATE -> LS_COMPLETE

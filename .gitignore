@@ -2,3 +2,4 @@ __pycache__/
 *.py[cod]
 .venv/
 EE.log
+backup-*/

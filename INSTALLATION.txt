@@ -1,0 +1,35 @@
+GascadeTS local installation
+Fork: https://github.com/Bleevoe/GascadeTS
+Upstream source baseline: ab72d416091d1155b0d5c7aa287b0ce10c152aed
+Loading-detection update applied directly on 2026-12-29.
+Previous files: backup-before-ab72d416
+
+This installation folder is also the development Git checkout.
+The main branch tracks origin/main at https://github.com/Bleevoe/GascadeTS.git.
+Use git log -1 to see the current local revision and git status to see changes.
+Local launchers and the synthetic demo are tracked; backups are ignored.
+
+Start_GascadeTS.cmd starts the live scanner and opens your default browser.
+Leave its console window open. Closing it stops the scanner.
+It uses the Python runtime already installed with LibreOffice.
+The live scanner reads your real Warframe EE.log and only listens on 127.0.0.1.
+
+Test_GascadeTS.cmd runs a synthetic demo on port 9001. Expect 13 Exolizers,
+3/3 rooms, and Hangar, Schoolyard and Roost marked Detected. This tests the
+installation, not the current game's log compatibility.
+
+For a live test:
+1. Start Warframe, then Start_GascadeTS.cmd. An already-loaded map in the
+   current EE.log is recovered automatically; starting before loading also works.
+2. Host a solo or Invite Only Zariman Void Cascade (not Fornax).
+3. During loading, watch for 3/3 rooms and an exact total of 9-13.
+4. On another map attempt, the previous detections should clear and Attempts
+   should increase. Compare detected names/counts with the actual rooms.
+5. If the loaded map has no supported log markers, or fewer than three rooms
+   are detected, the final total stays unknown. This is a compatibility gap,
+   not a reason to guess a total.
+
+No files are uploaded by the scanner, and it does not modify Warframe.
+
+This update recognizes current Orbiter and Chrysalith loading events and
+ignores cinematic/portrait sublevels. The demo and launchers are unchanged.
