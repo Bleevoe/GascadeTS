@@ -12,6 +12,8 @@ known Exolizer room identifiers and calculates the map's total spawn points.
 - An uncertainty message instead of a misleading sum if more than three room
   types are observed.
 - Fresh detections and an incremented attempt counter for every reroll.
+- A red warning on the Amphitheatre (Theatre) card and in the total summary
+  whenever that undesirable room is detected, including incomplete scans.
 
 For example: Hangar + Park + Serenity = **13**; Hangar + Roost + Cargo = **12**.
 Room order does not affect the total. These are spawn points across the map,

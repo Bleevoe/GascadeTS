@@ -9,7 +9,9 @@
     body { font-family: "Segoe UI", sans-serif; background: linear-gradient(135deg,#1e3c72,#2a5298); color:#fff; margin:0; padding:24px; min-height:100vh; }
     main { max-width:1000px; margin:auto; padding:28px; border-radius:16px; background:#ffffff18; }
     h1 { margin:0 0 24px; text-align:center; }
-    .summary { text-align:center; padding:20px; border-radius:12px; background:#0002; }
+    .summary { text-align:center; padding:20px; border:2px solid transparent; border-radius:12px; background:#0002; }
+    .summary.has-undesirable { background:#57232c; border-color:#ffb4a2; }
+    #room-warning { margin:16px 0 0; padding:12px; border-radius:8px; background:#8b2020; color:#fff; font-size:18px; font-weight:700; }
     #total { font-size:64px; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
     #total-label { margin-top:8px; font-size:18px; }
     #status { margin:16px 0 0; padding:14px; border-radius:8px; overflow-wrap:anywhere; }
@@ -22,6 +24,8 @@
     .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:12px; }
     .tile { border:1px solid #ffffff30; background:#0002; border-radius:10px; padding:16px; }
     .tile.found { background:#226f3c; border-color:#8adca3; }
+    .tile.found.undesirable { background:#702733; border-color:#ffb4a2; box-shadow:inset 0 0 0 1px #ffb4a2; }
+    .tile.undesirable .tile-state { color:#ffd2c5; }
     .tile h2 { font-size:18px; margin:0 0 6px; }
     .tile p { margin:6px 0; }
     .full-name { font-size:13px; color:#e0e7f2; min-height:1em; }
@@ -33,10 +37,11 @@
 <body>
 <main>
   <h1>Cascade Tile Scanner</h1>
-  <section class="summary" aria-label="Map summary" aria-live="polite" aria-atomic="true">
+  <section id="summary" class="summary" aria-label="Map summary" aria-live="polite" aria-atomic="true">
     <div id="total">—</div>
     <div id="total-label">Awaiting three rooms</div>
     <div id="subtotal"></div>
+    <p id="room-warning" hidden>⚠ Amphitheatre detected — undesirable room</p>
     <p id="status" data-color="gray">Connecting to scanner…</p>
   </section>
   <div class="meta">
@@ -49,6 +54,9 @@
 </main>
 <script>
   const cards = new Map();
+  function isUndesirableRoom(tile) {
+    return tile.id === 'theatre' && tile.found;
+  }
   function makeCard(tile) {
     const card = document.createElement('article');
     card.className = 'tile';
@@ -69,6 +77,9 @@
     return entry;
   }
   function updateDisplay(data) {
+    const hasUndesirableRoom = data.tiles.some(isUndesirableRoom);
+    document.getElementById('summary').classList.toggle('has-undesirable', hasUndesirableRoom);
+    document.getElementById('room-warning').hidden = !hasUndesirableRoom;
     document.getElementById('status').textContent = data.status;
     document.getElementById('status').dataset.color = data.status_color;
     document.getElementById('mission-status').textContent = data.mission_status;
@@ -80,8 +91,10 @@
       ? 'Known subtotal: ' + data.known_subtotal + ' (incomplete)' : '';
     data.tiles.forEach(tile => {
       const { card, state } = cards.get(tile.id) || makeCard(tile);
+      const undesirable = isUndesirableRoom(tile);
       card.classList.toggle('found', tile.found);
-      state.textContent = tile.found ? 'Detected' : 'Not detected';
+      card.classList.toggle('undesirable', undesirable);
+      state.textContent = undesirable ? '⚠ Detected — undesirable room' : tile.found ? 'Detected' : 'Not detected';
     });
   }
   async function fetchData() {
